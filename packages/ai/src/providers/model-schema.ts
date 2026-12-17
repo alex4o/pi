@@ -14,7 +14,8 @@ import {
 import { openObject as object } from "./schema-builders.ts";
 
 export const THINKING_LEVELS = ["minimal", "low", "medium", "high", "xhigh", "max"] as const;
-export const MODEL_THINKING_LEVELS = ["off", ...THINKING_LEVELS] as const;
+// "persistent" is session-facing only: providers receive its mapped thinkingLevelMap value.
+export const MODEL_THINKING_LEVELS = ["off", ...THINKING_LEVELS, "persistent"] as const;
 export const MODEL_INPUT_MODALITIES = ["text", "image"] as const;
 export const CACHE_RETENTIONS = ["none", "short", "long"] as const;
 export const MODEL_PROMPT_CACHE_RETENTIONS = ["short", "long"] as const;
@@ -34,10 +35,11 @@ export const ThinkingLevelMapSchema = object(
 		high: opt(ThinkingLevelMapValueSchema),
 		xhigh: opt(ThinkingLevelMapValueSchema),
 		max: opt(ThinkingLevelMapValueSchema),
+		persistent: opt(ThinkingLevelMapValueSchema),
 	},
 	{
 		description:
-			"Provider value sent for each thinking level. A string is sent to the provider; null hides the level. Levels left out use the provider's default value for off through high; xhigh and max are opt-in and only offered when mapped to a string.",
+			"Provider value sent for each thinking level. A string is sent to the provider; null hides the level. Levels left out use the provider's default value for off through high; xhigh, max and persistent are opt-in and only offered when mapped to a string; persistent is sent as its mapped provider value (for example \"disabled\" on OpenAI Codex).",
 	},
 );
 

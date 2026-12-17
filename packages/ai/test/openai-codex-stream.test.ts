@@ -16,6 +16,7 @@ import type { Api, AssistantMessage, Context, Model } from "../src/types.ts";
 import { formatUserAgent } from "../src/utils/identity.ts";
 import { retryAssistantCall } from "../src/utils/retry.ts";
 import { normalizeContext } from "../src/utils/transcript.ts";
+import { clampThinkingLevel, getSupportedThinkingLevels } from "../src/models.ts";
 
 const originalAgentDir = process.env.PI_CODING_AGENT_DIR;
 
@@ -1016,6 +1017,57 @@ describe("openai-codex streaming", () => {
 		}).result();
 
 		expect(requestedReasoning).toEqual({ effort: "xhigh", summary: "auto" });
+	});
+
+	it("sends the mapped provider value for the opt-in persistent level", async () => {
+		const tempDir = mkdtempSync(join(tmpdir(), "pi-codex-stream-"));
+		process.env.PI_CODING_AGENT_DIR = tempDir;
+		const token = mockToken();
+		const encoder = new TextEncoder();
+		const sse = buildSSEPayload({ status: "completed" });
+		let requestedReasoning: unknown;
+
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (input: string | URL, init?: RequestInit) => {
+				const url = typeof input === "string" ? input : input.toString();
+				if (url === "https://api.github.com/repos/openai/codex/releases/latest") {
+					return new Response(JSON.stringify({ tag_name: "rust-v0.0.0" }), { status: 200 });
+				}
+				if (url.startsWith("https://raw.githubusercontent.com/openai/codex/")) {
+					return new Response("PROMPT", { status: 200, headers: { etag: '"etag"' } });
+				}
+				if (url === "https://chatgpt.com/backend-api/codex/responses") {
+					requestedReasoning = decodeCodexRequestBody(init?.body)?.reasoning;
+					return new Response(
+						new ReadableStream<Uint8Array>({
+							start(controller) {
+								controller.enqueue(encoder.encode(sse));
+								controller.close();
+							},
+						}),
+						{ status: 200, headers: { "content-type": "text/event-stream" } },
+					);
+				}
+				return new Response("not found", { status: 404 });
+			}),
+		);
+		const context = normalizeContext({
+			systemPrompt: "You are a helpful assistant.",
+			messages: [{ role: "user", content: "Say hello", timestamp: Date.now() }],
+		});
+
+		await streamSimpleOpenAICodexResponses(buildCodexModel("gpt-6.3-astra", undefined, { persistent: "disabled" }), context, {
+			apiKey: token,
+			reasoning: "persistent",
+			transport: "sse",
+		}).result();
+
+		expect(requestedReasoning).toEqual({ effort: "disabled", summary: "auto" });
+		// Without a mapping the level is not offered and clamps down to the highest supported one.
+		const unmapped = buildCodexModel("gpt-5.5", undefined, { max: "max" });
+		expect(getSupportedThinkingLevels(unmapped)).not.toContain("persistent");
+		expect(clampThinkingLevel(unmapped, "persistent")).toBe("max");
 	});
 
 	it("forwards required tool choice", async () => {

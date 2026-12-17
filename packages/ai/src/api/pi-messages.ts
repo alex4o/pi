@@ -438,7 +438,8 @@ export const streamSimple: StreamFunction<"pi-messages", SimpleStreamOptions> = 
 	const extra = options as PiMessagesOptions | undefined;
 	return stream(model, context, {
 		...options,
-		reasoning: options?.reasoning,
+		// "persistent" is only offered on OpenAI Responses/Codex models.
+		reasoning: options?.reasoning as ThinkingLevel | undefined,
 		toolChoice: options?.toolChoice,
 		debug: extra?.debug,
 	});

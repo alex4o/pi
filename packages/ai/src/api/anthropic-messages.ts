@@ -20,6 +20,7 @@ import {
 import { calculateCost } from "../models.ts";
 import { registerSessionResourceCleanup } from "../session-resources.ts";
 import type {
+	ThinkingLevel,
 	Api,
 	AssistantMessage,
 	CacheRetention,
@@ -1124,7 +1125,8 @@ export const streamSimple: StreamFunction<"anthropic-messages", SimpleStreamOpti
 	const adjusted = adjustMaxTokensForThinking(
 		base.maxTokens,
 		model.maxTokens,
-		options.reasoning,
+		// "persistent" is only offered on OpenAI Responses/Codex models.
+		options.reasoning as ThinkingLevel,
 		options.thinkingBudgets,
 	);
 

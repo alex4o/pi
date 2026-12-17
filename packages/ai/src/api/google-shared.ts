@@ -20,6 +20,7 @@ import type {
 	StreamOptions,
 	TextContent,
 	ThinkingBudgets,
+	ModelThinkingLevel,
 	ThinkingLevel,
 	Tool,
 	TranscriptContext,
@@ -51,8 +52,10 @@ const GOOGLE_SDK_THINKING_LEVEL_MAP: Record<GoogleApiThinkingLevel, GoogleSdkThi
 /** Resolve a supported pi level or model-specific Google mapping to a standard Google level. */
 export function resolveGoogleThinkingLevel<T extends GoogleApiType>(
 	model: Model<T>,
-	level: ThinkingLevel,
+	level: ThinkingLevel | ModelThinkingLevel,
 ): ResolvedGoogleThinkingLevel {
+	// Google has no persistent mode; a model never offers it here.
+	if (level === "persistent") level = "high";
 	const mapped = model.thinkingLevelMap?.[level];
 	const resolvedLevel = typeof mapped === "string" ? mapped.toLowerCase() : level;
 	switch (resolvedLevel) {

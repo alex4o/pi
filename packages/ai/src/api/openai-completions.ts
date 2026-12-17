@@ -144,7 +144,7 @@ function isImageContentBlock(block: { type: string }): block is ImageContent {
 
 export interface OpenAICompletionsOptions extends StreamOptions {
 	toolChoice?: OpenAI.Chat.Completions.ChatCompletionToolChoiceOption;
-	reasoningEffort?: "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+	reasoningEffort?: "minimal" | "low" | "medium" | "high" | "xhigh" | "max" | "persistent";
 	/** Token budgets per thinking level. Used when `compat.thinkingTokenBudgetField` or `compat.supportsThinkingTokenBudget` is set, or by `{ "$var": "thinking.budget" }`. */
 	thinkingBudgets?: ThinkingBudgets;
 }
@@ -940,7 +940,8 @@ function resolveClampedThinkingBudget(
 	options: OpenAICompletionsOptions | undefined,
 	params: { max_tokens?: number | null; max_completion_tokens?: number | null },
 ): number | undefined {
-	if (!options?.reasoningEffort || !model.reasoning) return undefined;
+	// Persistent reasoning has no fixed budget to reserve answer room for.
+	if (!options?.reasoningEffort || options.reasoningEffort === "persistent" || !model.reasoning) return undefined;
 	const ceiling = params.max_tokens ?? params.max_completion_tokens ?? model.maxTokens;
 	const budget = clampThinkingBudgetToAnswerRoom(
 		thinkingBudgetForLevel(options.reasoningEffort, options.thinkingBudgets),
